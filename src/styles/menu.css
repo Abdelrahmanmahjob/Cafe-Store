@@ -1,0 +1,152 @@
+/* Menu Book Styles */
+.menu-page {
+  background: linear-gradient(135deg, #fef7ed 0%, #fdf4e3 50%, #fef9f0 100%);
+  position: relative;
+}
+
+.menu-page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23d97706' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+/* Paper texture effect */
+.paper-texture {
+  background-color: #fffbf5;
+  background-image: linear-gradient(
+      90deg,
+      transparent 79px,
+      #f5e6d3 79px,
+      #f5e6d3 81px,
+      transparent 81px
+    ),
+    linear-gradient(#f5e6d3 0.1em, transparent 0.1em);
+  background-size: 100% 1.5em;
+}
+
+/* Book shadow */
+.book-shadow {
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08), 0 2px 2px rgba(0, 0, 0, 0.08),
+    0 4px 4px rgba(0, 0, 0, 0.08), 0 8px 8px rgba(0, 0, 0, 0.08),
+    0 16px 16px rgba(0, 0, 0, 0.08), inset 0 0 50px rgba(139, 69, 19, 0.05);
+}
+
+/* Vintage border */
+.vintage-border {
+  border: 2px solid #d4a574;
+  box-shadow: inset 0 0 0 4px #fffbf5, inset 0 0 0 6px #d4a574;
+}
+
+/* Menu item hover effect */
+.menu-item-card {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.menu-item-card:hover {
+  transform: translateY(-4px) scale(1.02);
+}
+
+/* Stamp effect */
+.stamp {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+  text-transform: uppercase;
+  font-weight: bold;
+  transform: rotate(-5deg);
+  opacity: 0.9;
+}
+
+/* Category divider */
+.category-divider {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.category-divider::before,
+.category-divider::after {
+  content: "";
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #d4a574, transparent);
+}
+
+/* Coffee stain effect */
+.coffee-stain {
+  position: absolute;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(139, 69, 19, 0.1) 0%,
+    transparent 70%
+  );
+  pointer-events: none;
+}
+
+/* Scrollbar styling */
+.menu-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.menu-scroll::-webkit-scrollbar-track {
+  background: #f5e6d3;
+  border-radius: 4px;
+}
+
+.menu-scroll::-webkit-scrollbar-thumb {
+  background: #d4a574;
+  border-radius: 4px;
+}
+
+.menu-scroll::-webkit-scrollbar-thumb:hover {
+  background: #c49a6c;
+}
+
+/* Animation keyframes */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.5s ease-out forwards;
+}
+
+.animate-scale-in {
+  animation: scaleIn 0.3s ease-out forwards;
+}
+
+/* Stagger animation for items */
+.menu-item-enter {
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+.menu-item-enter-active {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.3s ease-out, transform 0.3s ease-out;
+}

@@ -1,0 +1,318 @@
+/* Checkout Page Styles */
+.checkout-page {
+  background: linear-gradient(135deg, #fef7ed 0%, #fdf4e3 50%, #fef9f0 100%);
+  min-height: 100vh;
+  position: relative;
+}
+
+.checkout-page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23d97706' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+/* Form Styles */
+.checkout-form {
+  background: #fffefa;
+  border-radius: 24px;
+  border: 2px solid #fde7cb;
+  position: relative;
+  overflow: hidden;
+}
+
+.checkout-form::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #f97316, #f59e0b, #f97316);
+}
+
+/* Input Styles */
+.checkout-input {
+  width: 100%;
+  padding: 14px 16px 14px 40px;
+  border: 2px solid #fde7cb;
+  border-radius: 12px;
+  background: #fffefa;
+  font-size: 15px;
+  color: #4a3728;
+  transition: all 0.3s ease;
+}
+
+.checkout-input:focus {
+  outline: none;
+  border-color: #f97316;
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.1);
+}
+
+.checkout-input::placeholder {
+  color: #b5a99a;
+}
+
+.checkout-input:disabled {
+  background: #f5f0e8;
+  cursor: not-allowed;
+}
+
+/* Label Styles */
+.checkout-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: #4a3728;
+  margin-bottom: 8px;
+}
+
+.checkout-label .required {
+  color: #ef4444;
+  margin-left: 2px;
+}
+
+/* Radio & Checkbox Cards */
+.option-card {
+  display: flex;
+  align-items: center;
+  padding: 16px;
+  border: 2px solid #fde7cb;
+  border-radius: 16px;
+  background: #fffefa;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.option-card:hover {
+  border-color: #fdba74;
+  background: #fff7ed;
+}
+
+.option-card.selected {
+  border-color: #f97316;
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.15);
+}
+
+.option-card input {
+  display: none;
+}
+
+/* Payment Method Icons */
+.payment-icon {
+  width: 48px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f0e8;
+  border-radius: 8px;
+  margin-right: 12px;
+}
+
+/* Section Divider */
+.section-divider {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 32px 0;
+}
+
+.section-divider::before,
+.section-divider::after {
+  content: "";
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #fde7cb, transparent);
+}
+
+.section-divider span {
+  font-size: 12px;
+  font-weight: 600;
+  color: #b5a99a;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+/* Place Order Button */
+.place-order-btn {
+  width: 100%;
+  padding: 18px 32px;
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  color: white;
+  font-size: 18px;
+  font-weight: 700;
+  border: none;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.place-order-btn::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.2),
+    transparent
+  );
+  transition: left 0.5s;
+}
+
+.place-order-btn:hover::before {
+  left: 100%;
+}
+
+.place-order-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(249, 115, 22, 0.4);
+}
+
+.place-order-btn:disabled {
+  background: #d1d5db;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Success Animation */
+@keyframes success-pop {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes confetti {
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-100px) rotate(720deg);
+    opacity: 0;
+  }
+}
+
+.success-icon {
+  animation: success-pop 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+}
+
+.confetti-piece {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  animation: confetti 1s ease-out forwards;
+}
+
+/* Step Indicator */
+.step-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.step-number {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+  transition: all 0.3s ease;
+}
+
+.step-number.active {
+  background: linear-gradient(135deg, #f97316, #f59e0b);
+  color: white;
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3);
+}
+
+.step-number.completed {
+  background: #22c55e;
+  color: white;
+}
+
+.step-number.pending {
+  background: #f5f0e8;
+  color: #b5a99a;
+}
+
+.step-line {
+  width: 40px;
+  height: 2px;
+  background: #fde7cb;
+  transition: background 0.3s ease;
+}
+
+.step-line.completed {
+  background: #22c55e;
+}
+
+/* Order Summary in Checkout */
+.order-summary-item {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  background: #fef9f0;
+  border-radius: 12px;
+  margin-bottom: 8px;
+}
+
+.order-summary-item img {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+/* Error State */
+.error-shake {
+  animation: shake 0.5s ease-in-out;
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  10%,
+  30%,
+  50%,
+  70%,
+  90% {
+    transform: translateX(-5px);
+  }
+  20%,
+  40%,
+  60%,
+  80% {
+    transform: translateX(5px);
+  }
+}
