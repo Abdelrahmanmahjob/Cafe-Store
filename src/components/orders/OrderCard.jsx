@@ -58,7 +58,10 @@ export default function OrderCard({ order }) {
               />
             </div>
             <div>
-              <h3 className="font-bold text-gray-900">Order #{order.id}</h3>
+              <h3 className="font-bold text-gray-900">
+                #{order.name ? order.name.slice(0, 3).toUpperCase() : "ORD"}-
+                {order.id.slice(0, 5).toUpperCase()}
+              </h3>
               <div className="flex items-center flex-wrap gap-3 sm:gap-2 text-sm text-gray-500">
                 <span className="flex items-center gap-1 mt-1">
                   <Calendar size={14} /> {formatDate(order.created_at)}
@@ -141,7 +144,7 @@ export default function OrderCard({ order }) {
 
           <div className="flex items-center gap-3">
             <span className="sm:text-xl font-bold text-orange-600">
-              ${order.total_price?.toFixed(2)}
+              ${order.totalPrice?.toFixed(2)}
             </span>
             <ChevronRight size={20} className="text-gray-400 hidden sm:block" />
           </div>

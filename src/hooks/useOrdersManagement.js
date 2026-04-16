@@ -1,205 +1,157 @@
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { supabase } from "../lib/supabase"
+import {
+  collection,
+  getDocs,
+  updateDoc,
+  doc,
+  query,
+  orderBy,
+  getDoc,
+} from "firebase/firestore"
+import { db } from "../lib/firebase"
 
-// ========================================
-// API Functions
-// ========================================
-
+// Fetch all orders (admin)
 const fetchOrders = async () => {
-  const { data, error } = await supabase
-    .from("orders")
-    .select(
-      `
-      *,
-      profiles:user_id (email),
-      order_items (
-        id,
-        quantity,
-        unit_price,
-        products (
-          id,
-          name,
-          image_url,
-          category,
-          price
-        )
-      )
-    `
+  const q = query(collection(db, "orders"), orderBy("createdAt", "desc"))
+  const snapshot = await getDocs(q)
+
+  const orders = []
+
+  for (const orderDoc of snapshot.docs) {
+    const orderData = { id: orderDoc.id, ...orderDoc.data() }
+
+    // Get user profile
+    if (orderData.userId) {
+      const profileDoc = await getDoc(doc(db, "profiles", orderData.userId))
+      if (profileDoc.exists()) {
+        orderData.profiles = { email: profileDoc.data().email }
+      }
+    }
+
+    // Get order items
+    const itemsSnapshot = await getDocs(
+      collection(db, "orders", orderDoc.id, "items"),
     )
-    .order("created_at", { ascending: false })
 
-  if (error) throw error
-  return data || []
+    const items = []
+    for (const itemDoc of itemsSnapshot.docs) {
+      const itemData = itemDoc.data()
+
+      // Get product info
+      let productData = null
+      if (itemData.productId) {
+        const productDoc = await getDoc(doc(db, "products", itemData.productId))
+        if (productDoc.exists()) {
+          productData = { id: productDoc.id, ...productDoc.data() }
+        }
+      }
+
+      items.push({
+        id: itemDoc.id,
+        quantity: itemData.quantity,
+        unit_price: itemData.unitPrice,
+        products: productData,
+      })
+    }
+
+    orderData.order_items = items
+
+    // Convert timestamps & field names
+    if (orderData.createdAt?.toDate) {
+      orderData.created_at = orderData.createdAt.toDate().toISOString()
+    }
+    orderData.total_price = orderData.totalPrice
+    orderData.delivery_option = orderData.deliveryOption
+    orderData.delivery_address = orderData.deliveryAddress
+    orderData.payment_method = orderData.paymentMethod
+
+    orders.push(orderData)
+  }
+
+  return orders
 }
 
+// Update order status
 const updateOrderStatusAPI = async ({ orderId, newStatus }) => {
-  const { data, error } = await supabase
-    .from("orders")
-    .update({ status: newStatus })
-    .eq("id", orderId)
-    .select()
-    .single()
-
-  if (error) throw error
-  return data
+  const orderRef = doc(db, "orders", orderId)
+  await updateDoc(orderRef, { status: newStatus })
 }
-
-// ========================================
-// Custom Hook
-// ========================================
 
 export const useOrdersManagement = () => {
   const queryClient = useQueryClient()
-
-  // Local UI state
   const [filter, setFilter] = useState("all")
   const [selectedOrder, setSelectedOrder] = useState(null)
 
-  // ========================================
-  // Fetch Orders Query
-  // ========================================
+  // Query
   const {
     data: orders = [],
-    isLoading: loading,
+    isLoading,
     error,
     refetch,
-    isRefetching,
   } = useQuery({
     queryKey: ["admin-orders"],
     queryFn: fetchOrders,
-    staleTime: 1000 * 60 * 2, // 2 minutes
-    refetchInterval: 1000 * 30, // Auto refetch every 30 seconds
   })
 
-  // ========================================
-  // Update Order Status Mutation
-  // ========================================
-  const updateStatusMutation = useMutation({
+  // Mutation
+  const mutation = useMutation({
     mutationFn: updateOrderStatusAPI,
-
-    // Optimistic Update
     onMutate: async ({ orderId, newStatus }) => {
-      // Cancel outgoing refetches
       await queryClient.cancelQueries({ queryKey: ["admin-orders"] })
 
-      // Snapshot previous value
       const previousOrders = queryClient.getQueryData(["admin-orders"])
 
-      // Optimistically update
       queryClient.setQueryData(["admin-orders"], (old) =>
         old?.map((order) =>
-          order.id === orderId ? { ...order, status: newStatus } : order
-        )
+          order.id === orderId ? { ...order, status: newStatus } : order,
+        ),
       )
 
-      // Update selected order if open
       if (selectedOrder?.id === orderId) {
         setSelectedOrder((prev) => ({ ...prev, status: newStatus }))
       }
 
       return { previousOrders }
     },
-
-    // Rollback on error
     onError: (err, variables, context) => {
       queryClient.setQueryData(["admin-orders"], context?.previousOrders)
-
-      // Rollback selected order
-      if (selectedOrder?.id === variables.orderId) {
-        const originalOrder = context?.previousOrders?.find(
-          (o) => o.id === variables.orderId
-        )
-        if (originalOrder) {
-          setSelectedOrder(originalOrder)
-        }
-      }
     },
-
-    // Refetch after success
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-orders"] })
     },
   })
 
-  // ========================================
-  // Real-time Subscription (optional with React Query)
-  // ========================================
-  // React Query already handles refetching, but you can add realtime for instant updates
-
-  // useEffect(() => {
-  //   const channel = supabase
-  //     .channel("admin-orders-channel")
-  //     .on(
-  //       "postgres_changes",
-  //       { event: "*", schema: "public", table: "orders" },
-  //       () => {
-  //         queryClient.invalidateQueries({ queryKey: ["admin-orders"] })
-  //       }
-  //     )
-  //     .subscribe()
-
-  //   return () => supabase.removeChannel(channel)
-  // }, [queryClient])
-
-  // ========================================
-  // Derived State
-  // ========================================
-
-  // Filter orders
+  // Derived state
   const filteredOrders =
     filter === "all" ? orders : orders.filter((o) => o.status === filter)
 
-  // Get orders count by status
-  const getOrdersCount = (status) => {
-    if (status === "all") return orders.length
-    return orders.filter((o) => o.status === status).length
-  }
-
-  // ========================================
-  // Actions
-  // ========================================
+  const getOrdersCount = (status) =>
+    status === "all"
+      ? orders.length
+      : orders.filter((o) => o.status === status).length
 
   const updateOrderStatus = async (orderId, newStatus) => {
     try {
-      await updateStatusMutation.mutateAsync({ orderId, newStatus })
+      await mutation.mutateAsync({ orderId, newStatus })
       return { success: true }
     } catch (err) {
       return { success: false, error: err.message }
     }
   }
 
-  const clearError = () => {
-    // React Query handles errors automatically
-    // but we can reset the error state
-    queryClient.resetQueries({ queryKey: ["admin-orders"] })
-  }
-
   return {
-    // Data
     orders,
     filteredOrders,
-
-    // Loading states
-    loading,
-    isRefetching,
-    isUpdating: updateStatusMutation.isPending,
-
-    // Error
-    error: error?.message || updateStatusMutation.error?.message || null,
-    clearError,
-
-    // Filters
+    loading: isLoading,
+    error: error?.message || mutation.error?.message,
     filter,
     setFilter,
-
-    // Selected order
     selectedOrder,
     setSelectedOrder,
-
-    // Actions
     fetchOrders: refetch,
     updateOrderStatus,
     getOrdersCount,
+    isUpdating: mutation.isPending,
   }
 }

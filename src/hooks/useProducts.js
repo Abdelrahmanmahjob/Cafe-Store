@@ -1,110 +1,106 @@
 import { useQuery } from "@tanstack/react-query"
-import { supabase } from "../lib/supabase"
+import {
+  collection,
+  getDocs,
+  query,
+  orderBy,
+  where,
+  limit as fbLimit,
+} from "firebase/firestore"
+import { db } from "../lib/firebase"
 
-// جلب جميع المنتجات
+// Fetch all products
 export const useProducts = (options = {}) => {
   return useQuery({
     queryKey: ["products", options],
     queryFn: async () => {
-      let query = supabase
-        .from("products")
-        .select("*")
-        .order("category", { ascending: true })
-        .order("name", { ascending: true })
+      let q = query(collection(db, "products"), orderBy("name", "asc"))
 
-      // فلترة حسب الصنف
+      // Filter by category
       if (options.category && options.category !== "all") {
-        query = query.eq("category", options.category)
+        q = query(
+          collection(db, "products"),
+          where("category", "==", options.category),
+          orderBy("name", "asc"),
+        )
       }
 
-      // البحث
-      if (options.search) {
-        query = query.ilike("name", `%${options.search}%`)
-      }
-
-      // فقط المنتجات المتوفرة
+      // In stock only
       if (options.inStockOnly) {
-        query = query.gt("stock", 0)
+        q = query(
+          collection(db, "products"),
+          where("stock", ">", 0),
+          orderBy("stock", "desc"),
+        )
       }
 
-      // تحديد عدد النتائج
+      // Limit
       if (options.limit) {
-        query = query.limit(options.limit)
+        q = query(q, fbLimit(options.limit))
       }
 
-      const { data, error } = await query
+      const snapshot = await getDocs(q)
+      let products = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }))
 
-      if (error) throw error
-      return data || []
+      // Client-side search (Firestore doesn't support LIKE)
+      if (options.search) {
+        const searchLower = options.search.toLowerCase()
+        products = products.filter((p) =>
+          p.name.toLowerCase().includes(searchLower),
+        )
+      }
+
+      return products
     },
-    ...options.queryOptions,
   })
 }
 
-// جلب المنتجات الشائعة (Popular Products)
-export const usePopularProducts = (limit = 6) => {
+// Fetch popular products
+export const usePopularProducts = (limitCount = 6) => {
   return useQuery({
-    queryKey: ["products", "popular", limit],
+    queryKey: ["products", "popular", limitCount],
     queryFn: async () => {
-      // يمكنك تغيير الترتيب حسب المبيعات أو التقييم لاحقاً
-      const { data, error } = await supabase
-        .from("products")
-        .select("*")
-        .gt("stock", 0) // فقط المتوفر
-        .order("created_at", { ascending: false }) // الأحدث أولاً
-        .limit(limit)
+      const q = query(
+        collection(db, "products"),
+        where("stock", ">", 0),
+        orderBy("stock", "desc"),
+        fbLimit(limitCount),
+      )
 
-      if (error) throw error
-      return data || []
+      const snapshot = await getDocs(q)
+      return snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }))
     },
-    staleTime: 1000 * 60 * 5, // 5 minutes
+    staleTime: 1000 * 60 * 5,
   })
 }
 
-// جلب الأصناف
+// Fetch categories
 export const useCategories = () => {
   return useQuery({
     queryKey: ["categories"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("products")
-        .select("category")
-        .order("category")
-
-      if (error) throw error
-
-      // استخراج الأصناف الفريدة
-      const uniqueCategories = [...new Set(data.map((item) => item.category))]
-      return uniqueCategories
+      const snapshot = await getDocs(collection(db, "products"))
+      const categories = [
+        ...new Set(snapshot.docs.map((doc) => doc.data().category)),
+      ]
+      return categories.filter(Boolean).sort()
     },
   })
 }
 
-// جلب منتج واحد
-export const useProduct = (productId) => {
-  return useQuery({
-    queryKey: ["product", productId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("products")
-        .select("*")
-        .eq("id", productId)
-        .single()
-
-      if (error) throw error
-      return data
-    },
-    enabled: !!productId,
-  })
-}
-
-// معلومات الأصناف
+// Category info
 export const CATEGORY_INFO = {
   "hot-drinks": {
     id: "hot-drinks",
     name: "Hot Drinks",
     nameAr: "مشروبات ساخنة",
-    imageUrl: "/imgs/cate-1.png",
+    icon: "☕",
     color: "from-orange-500 to-red-500",
     bgColor: "bg-orange-50",
   },
@@ -112,7 +108,7 @@ export const CATEGORY_INFO = {
     id: "cold-drinks",
     name: "Cold Drinks",
     nameAr: "مشروبات باردة",
-    imageUrl: "/imgs/cate-2.png",
+    icon: "🧊",
     color: "from-cyan-500 to-blue-500",
     bgColor: "bg-cyan-50",
   },
@@ -120,7 +116,7 @@ export const CATEGORY_INFO = {
     id: "desserts",
     name: "Pastries",
     nameAr: "مخبوزات",
-    imageUrl: "/imgs/cate-3.png",
+    icon: "🍰",
     color: "from-pink-500 to-rose-500",
     bgColor: "bg-pink-50",
   },

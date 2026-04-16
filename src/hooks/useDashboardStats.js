@@ -1,77 +1,106 @@
 import { useQuery } from "@tanstack/react-query"
-import { supabase } from "../lib/supabase"
+import {
+  collection,
+  getDocs,
+  query,
+  where,
+  orderBy,
+  limit,
+  doc,
+  getDoc,
+} from "firebase/firestore"
+import { db } from "../lib/firebase"
 
 const fetchDashboardStats = async () => {
-  // Fetch products count
-  const { count: productsCount, error: productsError } = await supabase
-    .from("products")
-    .select("*", { count: "exact", head: true })
+  // Products count
+  const productsSnapshot = await getDocs(collection(db, "products"))
+  const totalProducts = productsSnapshot.size
 
-  if (productsError) throw productsError
+  // Low stock
+  const lowStockQuery = query(
+    collection(db, "products"),
+    where("stock", "<", 10),
+  )
+  const lowStockSnapshot = await getDocs(lowStockQuery)
+  const lowStockProducts = lowStockSnapshot.size
 
-  // Fetch low stock products count
-  const { count: lowStockCount } = await supabase
-    .from("products")
-    .select("*", { count: "exact", head: true })
-    .lt("stock", 10)
+  // Orders count
+  const ordersSnapshot = await getDocs(collection(db, "orders"))
+  const totalOrders = ordersSnapshot.size
 
-  // Fetch orders count
-  const { count: ordersCount } = await supabase
-    .from("orders")
-    .select("*", { count: "exact", head: true })
+  // Pending orders
+  const pendingQuery = query(
+    collection(db, "orders"),
+    where("status", "==", "pending"),
+  )
+  const pendingSnapshot = await getDocs(pendingQuery)
+  const pendingOrders = pendingSnapshot.size
 
-  // Fetch pending orders count
-  const { count: pendingCount } = await supabase
-    .from("orders")
-    .select("*", { count: "exact", head: true })
-    .eq("status", "pending")
+  // Revenue (delivered orders)
+  const deliveredQuery = query(
+    collection(db, "orders"),
+    where("status", "==", "delivered"),
+  )
+  const deliveredSnapshot = await getDocs(deliveredQuery)
+  const totalRevenue = deliveredSnapshot.docs.reduce(
+    (sum, doc) => sum + (doc.data().totalPrice || 0),
+    0,
+  )
 
-  // Fetch total revenue
-  const { data: revenueData } = await supabase
-    .from("orders")
-    .select("total_price")
-    .eq("status", "delivered")
-
-  const totalRevenue =
-    revenueData?.reduce((sum, order) => sum + (order.total_price || 0), 0) || 0
-
-  // Fetch users count
-  const { count: usersCount } = await supabase
-    .from("profiles")
-    .select("*", { count: "exact", head: true })
+  // Users count
+  const usersSnapshot = await getDocs(collection(db, "profiles"))
+  const totalUsers = usersSnapshot.size
 
   return {
-    totalProducts: productsCount || 0,
-    totalOrders: ordersCount || 0,
-    totalUsers: usersCount || 0,
+    totalProducts,
+    totalOrders,
+    totalUsers,
     totalRevenue,
-    pendingOrders: pendingCount || 0,
-    lowStockProducts: lowStockCount || 0,
+    pendingOrders,
+    lowStockProducts,
   }
 }
 
 const fetchRecentOrders = async () => {
-  const { data, error } = await supabase
-    .from("orders")
-    .select(
-      `
-      *,
-      profiles:user_id (email)
-    `
-    )
-    .order("created_at", { ascending: false })
-    .limit(5)
+  const q = query(
+    collection(db, "orders"),
+    orderBy("createdAt", "desc"),
+    limit(5),
+  )
 
-  if (error) throw error
-  return data || []
+  const snapshot = await getDocs(q)
+  const orders = []
+
+  for (const orderDoc of snapshot.docs) {
+    const orderData = { id: orderDoc.id, ...orderDoc.data() }
+
+    // Get user email
+    if (orderData.userId) {
+      const profileDoc = await getDoc(doc(db, "profiles", orderData.userId))
+      if (profileDoc.exists()) {
+        orderData.profiles = { email: profileDoc.data().email }
+      }
+    }
+
+    // Convert timestamp
+    if (orderData.createdAt?.toDate) {
+      orderData.created_at = orderData.createdAt.toDate().toISOString()
+    }
+
+    // Map field names for compatibility
+    orderData.total_price = orderData.totalPrice
+
+    orders.push(orderData)
+  }
+
+  return orders
 }
 
 export const useDashboardStats = () => {
   const statsQuery = useQuery({
     queryKey: ["dashboard-stats"],
     queryFn: fetchDashboardStats,
-    staleTime: 1000 * 60 * 2, // 2 minutes
-    refetchInterval: 1000 * 60, // Auto refetch every minute
+    staleTime: 1000 * 60 * 2,
   })
 
   const ordersQuery = useQuery({

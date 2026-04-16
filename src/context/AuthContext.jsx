@@ -1,6 +1,14 @@
 // AuthContext.jsx
 import { createContext, useContext, useState, useEffect } from "react"
-import { supabase } from "../lib/supabase"
+import { auth, db } from "../lib/firebase"
+import {
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut as firebaseSignOut,
+  sendEmailVerification,
+} from "firebase/auth"
+import { doc, getDoc, setDoc } from "firebase/firestore"
 
 const AuthContext = createContext()
 
@@ -11,7 +19,7 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true)
   const [isAdmin, setIsAdmin] = useState(false)
 
-  // دالة لجلب الدور من جدول Profiles
+  // دالة لجلب الدور من Firestore (بديلة لجدول Profiles في Supabase)
   const checkUserRole = async (userId) => {
     if (!userId) {
       setIsAdmin(false)
@@ -19,158 +27,93 @@ export const AuthProvider = ({ children }) => {
     }
 
     try {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", userId)
-        .single()
+      const docRef = doc(db, "profiles", userId)
+      const docSnap = await getDoc(docRef)
 
-      if (error) {
-        console.error("Error checking user role:", error)
+      if (docSnap.exists()) {
+        const data = docSnap.data()
+        setIsAdmin(data?.role === "admin")
+      } else {
         setIsAdmin(false)
-        return
       }
-
-      setIsAdmin(data?.role === "admin")
     } catch (err) {
-      console.error("Unexpected error in checkUserRole:", err)
+      console.error("Error checking user role in Firestore:", err)
       setIsAdmin(false)
     }
   }
 
   useEffect(() => {
-    let isMounted = true
-
-    // 1. فحص المستخدم الحالي عند تحميل الصفحة لأول مرة
-    const getInitialSession = async () => {
-      try {
-        const {
-          data: { session },
-          error,
-        } = await supabase.auth.getSession()
-
-        if (error) {
-          console.error("Error getting session:", error)
-          if (isMounted) setLoading(false)
-          return
-        }
-
-        if (session?.user && isMounted) {
-          setUser(session.user)
-          await checkUserRole(session.user.id)
-        }
-      } catch (err) {
-        console.error("Unexpected error in getInitialSession:", err)
-      } finally {
-        if (isMounted) setLoading(false)
-      }
-    }
-
-    getInitialSession()
-
-    // 2. الاستماع لتغييرات حالة المصادقة
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log("Auth event:", event)
-
-      if (!isMounted) return
-
-      if (event === "SIGNED_IN" && session?.user) {
-        setUser(session.user)
-        // ⚠️ مهم: استخدم setTimeout لتجنب مشاكل التزامن
-        setTimeout(async () => {
-          if (isMounted) {
-            await checkUserRole(session.user.id)
-          }
-        }, 0)
-      } else if (event === "SIGNED_OUT") {
+    // الاستماع لتغييرات حالة المصادقة (بديلة لـ onAuthStateChange)
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      if (currentUser) {
+        setUser(currentUser)
+        await checkUserRole(currentUser.uid)
+      } else {
         setUser(null)
         setIsAdmin(false)
-      } else if (event === "TOKEN_REFRESHED" && session?.user) {
-        setUser(session.user)
       }
+      setLoading(false)
     })
 
-    return () => {
-      isMounted = false
-      subscription?.unsubscribe()
-    }
+    return () => unsubscribe()
   }, [])
 
   // دالة التسجيل (Sign Up)
   const signUp = async (email, password) => {
     try {
-      const { data, error } = await supabase.auth.signUp({
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
         email,
         password,
+      )
+      const newUser = userCredential.user
+
+      // إنشاء مستند Profile للمستخدم الجديد في Firestore (خطوة ضرورية)
+      await setDoc(doc(db, "profiles", newUser.uid), {
+        email: email,
+        role: "user", // القيمة الافتراضية
+        createdAt: new Date().toISOString(),
       })
 
-      if (error) {
-        return { data: null, error }
-      }
+      // إرسال بريد تحقق (اختياري حسب منطق مشروعك)
+      await sendEmailVerification(newUser)
 
-      return { data, error: null }
-    } catch (err) {
-      console.error("Unexpected error in signUp:", err)
       return {
-        data: null,
-        error: { message: "An unexpected error occurred during sign up" },
+        data: userCredential,
+        error: null,
+        requiresEmailConfirmation: true,
       }
+    } catch (err) {
+      return { data: null, error: err }
     }
   }
 
   // دالة تسجيل الدخول (Sign In)
   const signIn = async (email, password) => {
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const userCredential = await signInWithEmailAndPassword(
+        auth,
         email,
         password,
-      })
-
-      if (error) {
-        console.error("Sign in error:", error)
-        return { data: null, error }
-      }
-
-      // ⚠️ لا تحتاج لاستدعاء checkUserRole هنا
-      // لأن onAuthStateChange ستتعامل معه
-
-      return { data, error: null }
+      )
+      return { data: userCredential, error: null }
     } catch (err) {
-      console.error("Unexpected error in signIn:", err)
-      return {
-        data: null,
-        error: { message: "An unexpected error occurred during sign in" },
-      }
+      return { data: null, error: err }
     }
   }
 
   // دالة تسجيل الخروج (Sign Out)
   const signOut = async () => {
     try {
-      const { error } = await supabase.auth.signOut()
-
-      if (error) {
-        console.error("Sign out error:", error)
-        return { error }
-      }
-
-      // ⚠️ لا تحتاج لتعيين user و isAdmin هنا
-      // لأن onAuthStateChange ستتعامل معه
-
+      await firebaseSignOut(auth)
       return { error: null }
     } catch (err) {
-      console.error("Unexpected error in signOut:", err)
-      return {
-        error: { message: "An unexpected error occurred during sign out" },
-      }
+      return { error: err }
     }
   }
 
   const value = { user, isAdmin, loading, signUp, signIn, signOut }
 
-  // ✅ شاشة التحميل الأساسية
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-[#FFFDF5]">

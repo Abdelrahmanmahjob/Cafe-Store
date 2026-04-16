@@ -1,82 +1,45 @@
 import { useState, useRef } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { supabase } from "../lib/supabase"
+import {
+  collection,
+  getDocs,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  doc,
+  query,
+  orderBy,
+  serverTimestamp,
+} from "firebase/firestore"
+import { db } from "../lib/firebase"
+import { uploadImage, deleteImage } from "../lib/cloudinary"
 
 // ========================================
 // API Functions
 // ========================================
 
 const fetchProducts = async () => {
-  const { data, error } = await supabase
-    .from("products")
-    .select("*")
-    .order("created_at", { ascending: false })
-
-  if (error) throw error
-  return data || []
+  const q = query(collection(db, "products"), orderBy("createdAt", "desc"))
+  const snapshot = await getDocs(q)
+  return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
 }
 
 const addProductAPI = async (productData) => {
-  const { data, error } = await supabase
-    .from("products")
-    .insert(productData)
-    .select()
-    .single()
-
-  if (error) throw error
-  return data
+  const docRef = await addDoc(collection(db, "products"), {
+    ...productData,
+    createdAt: serverTimestamp(),
+  })
+  return { id: docRef.id, ...productData }
 }
 
 const updateProductAPI = async ({ id, ...productData }) => {
-  const { data, error } = await supabase
-    .from("products")
-    .update(productData)
-    .eq("id", id)
-    .select()
-    .single()
-
-  if (error) throw error
-  return data
+  const productRef = doc(db, "products", id)
+  await updateDoc(productRef, productData)
+  return { id, ...productData }
 }
 
 const deleteProductAPI = async (id) => {
-  const { error } = await supabase.from("products").delete().eq("id", id)
-  if (error) throw error
-}
-
-// ========================================
-// Image Functions
-// ========================================
-
-const uploadImage = async (file) => {
-  if (!file) return null
-
-  const fileExt = file.name.split(".").pop()
-  const fileName = `${Date.now()}-${Math.random()
-    .toString(36)
-    .substring(2)}.${fileExt}`
-  const filePath = `product-images/${fileName}`
-
-  const { error: uploadError } = await supabase.storage
-    .from("products")
-    .upload(filePath, file, { cacheControl: "3600", upsert: false })
-
-  if (uploadError) throw uploadError
-
-  const { data: urlData } = supabase.storage
-    .from("products")
-    .getPublicUrl(filePath)
-  return urlData.publicUrl
-}
-
-const deleteImageFromStorage = async (imageUrl) => {
-  if (!imageUrl) return
-
-  const urlParts = imageUrl.split("/products/")
-  if (urlParts.length < 2) return
-
-  const filePath = urlParts[1]
-  await supabase.storage.from("products").remove([filePath])
+  await deleteDoc(doc(db, "products", id))
 }
 
 // ========================================
@@ -130,15 +93,21 @@ export const useProductsManagement = () => {
   const addMutation = useMutation({
     mutationFn: async (productData) => {
       let imageUrl = null
+
       if (imageFile) {
         setIsUploading(true)
-        imageUrl = await uploadImage(imageFile)
-        setIsUploading(false)
+        try {
+          imageUrl = await uploadImage(imageFile)
+        } finally {
+          setIsUploading(false)
+        }
       }
+
       return addProductAPI({ ...productData, image_url: imageUrl })
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-products"] })
+      queryClient.invalidateQueries({ queryKey: ["products"] })
       resetForm()
       showSuccess("Product added successfully!")
     },
@@ -151,15 +120,20 @@ export const useProductsManagement = () => {
 
       if (editImageFile) {
         setIsUploading(true)
-        imageUrl = await uploadImage(editImageFile)
-        if (oldImageUrl) await deleteImageFromStorage(oldImageUrl)
-        setIsUploading(false)
+        try {
+          imageUrl = await uploadImage(editImageFile)
+          // حذف الصورة القديمة (اختياري)
+          if (oldImageUrl) await deleteImage(oldImageUrl)
+        } finally {
+          setIsUploading(false)
+        }
       }
 
       return updateProductAPI({ id, ...productData, image_url: imageUrl })
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-products"] })
+      queryClient.invalidateQueries({ queryKey: ["products"] })
       cancelEditing()
       showSuccess("Product updated successfully!")
     },
@@ -168,11 +142,12 @@ export const useProductsManagement = () => {
 
   const deleteMutation = useMutation({
     mutationFn: async ({ id, imageUrl }) => {
-      if (imageUrl) await deleteImageFromStorage(imageUrl)
+      if (imageUrl) await deleteImage(imageUrl)
       return deleteProductAPI(id)
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-products"] })
+      queryClient.invalidateQueries({ queryKey: ["products"] })
       showSuccess("Product deleted successfully!")
     },
     onError: (err) => setError(`Failed to delete product: ${err.message}`),
@@ -216,7 +191,7 @@ export const useProductsManagement = () => {
 
     const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"]
     if (!allowedTypes.includes(file.type)) {
-      setError("Please select a valid image file")
+      setError("Please select a valid image file (JPEG, PNG, WebP, GIF)")
       return
     }
 
@@ -307,9 +282,7 @@ export const useProductsManagement = () => {
   }
 
   const handleDeleteProduct = (productId, productName, imageUrl) => {
-    if (!window.confirm(`Are you sure you want to delete "${productName}"?`)) {
-      return
-    }
+    if (!window.confirm(`Delete "${productName}"?`)) return
     deleteMutation.mutate({ id: productId, imageUrl })
   }
 
@@ -318,44 +291,33 @@ export const useProductsManagement = () => {
   }
 
   return {
-    // Data
     products,
     loading: isLoading,
-
-    // Form
     newProduct,
     setNewProduct,
-
-    // Image
     imageFile,
     imagePreview,
     isUploading,
     fileInputRef,
     handleImageSelect,
     clearImage,
-
-    // Edit
     editingProduct,
     editForm,
     setEditForm,
     editImageFile,
     editImagePreview,
+    setEditImagePreview,
+    setEditImageFile,
     editFileInputRef,
     startEditing,
     cancelEditing,
-
-    // Messages
     error,
     setError,
     successMessage,
-
-    // Actions
     handleAddProduct,
     handleUpdateProduct,
     handleDeleteProduct,
     refetch,
-
-    // Loading states
     isAdding: addMutation.isPending,
     isUpdating: updateMutation.isPending,
     isDeleting: deleteMutation.isPending,

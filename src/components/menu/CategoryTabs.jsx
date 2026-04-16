@@ -68,13 +68,7 @@ export default function CategoryTabs({
                   : "bg-white text-gray-700 hover:bg-orange-50 border-2 border-orange-100 hover:border-orange-200"
               }`}
             >
-              <span className="w-10 h-10 rounded-full overflow-hidden">
-                <img
-                  className="w-full object-cover"
-                  src={category.imageUrl}
-                  alt=""
-                />
-              </span>
+              <span className="overflow-hidden">{category.icon}</span>
               <span className="hidden sm:inline">{category.name}</span>
               <span className="sm:hidden">{category.nameAr}</span>
             </button>

@@ -1,6 +1,14 @@
 import { useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { supabase } from "../lib/supabase"
+import {
+  collection,
+  addDoc,
+  doc,
+  updateDoc,
+  serverTimestamp,
+  increment,
+} from "firebase/firestore"
+import { db, auth } from "../lib/firebase"
 import { useCart } from "../context/CartContext"
 import { useAuth } from "../context/AuthContext"
 
@@ -12,10 +20,15 @@ export const useCheckout = () => {
 
   const createOrderMutation = useMutation({
     mutationFn: async (orderData) => {
-      if (!user) throw new Error("User not authenticated")
+      // ✅ تحقق من المستخدم بأكثر من طريقة
+      const userId = user?.id || user?.uid || auth.currentUser?.uid
+
+      if (!userId) throw new Error("User not authenticated")
       if (cart.length === 0) throw new Error("Cart is empty")
 
-      // 1. حساب الإجمالي
+      console.log("User ID:", userId) // للتحقق
+
+      // Calculate total
       const subtotal = cartTotal
       const deliveryFee =
         orderData.deliveryOption === "delivery"
@@ -26,59 +39,60 @@ export const useCheckout = () => {
       const discount = orderData.discount || 0
       const totalPrice = subtotal + deliveryFee - discount
 
-      // 2. إنشاء الطلب
-      const { data: order, error: orderError } = await supabase
-        .from("orders")
-        .insert({
-          user_id: user.id,
-          total_price: totalPrice,
-          status: "pending",
-          delivery_address:
-            orderData.deliveryOption === "delivery" ? orderData.address : null,
-          delivery_option: orderData.deliveryOption,
-          payment_method: orderData.paymentMethod,
-          notes: orderData.notes || null,
-          phone: orderData.phone,
-          name: orderData.name,
-        })
-        .select()
-        .single()
-
-      if (orderError) throw orderError
-
-      // 3. إضافة عناصر الطلب
-      const orderItems = cart.map((item) => ({
-        order_id: order.id,
-        product_id: item.id,
-        quantity: item.quantity,
-        unit_price: item.price,
-      }))
-
-      const { error: itemsError } = await supabase
-        .from("order_items")
-        .insert(orderItems)
-
-      if (itemsError) throw itemsError
-
-      // 4. تحديث المخزون
-      for (const item of cart) {
-        const { error: stockError } = await supabase
-          .from("products")
-          .update({ stock: item.stock - item.quantity })
-          .eq("id", item.id)
-
-        if (stockError) {
-          console.error("Error updating stock:", stockError)
-        }
+      // ✅ تأكد من عدم وجود قيم undefined
+      const orderDoc = {
+        userId: userId,
+        totalPrice: totalPrice,
+        status: "pending",
+        deliveryAddress:
+          orderData.deliveryOption === "delivery"
+            ? orderData.address || ""
+            : "",
+        deliveryOption: orderData.deliveryOption || "delivery",
+        paymentMethod: orderData.paymentMethod || "cash",
+        notes: orderData.notes || "",
+        phone: orderData.phone || "",
+        name: orderData.name || "",
+        createdAt: serverTimestamp(),
       }
 
-      return order
+      // ✅ إزالة أي قيم undefined
+      const cleanOrderDoc = Object.fromEntries(
+        Object.entries(orderDoc).filter(([_, value]) => value !== undefined),
+      )
+
+      console.log("Order data:", cleanOrderDoc) // للتحقق
+
+      // 1. Create order
+      const orderRef = await addDoc(collection(db, "orders"), cleanOrderDoc)
+
+      // 2. Add order items
+      for (const item of cart) {
+        const itemDoc = {
+          productId: item.id,
+          quantity: item.quantity,
+          unitPrice: item.price,
+        }
+
+        await addDoc(collection(db, "orders", orderRef.id, "items"), itemDoc)
+
+        // 3. Update stock
+        const productRef = doc(db, "products", item.id)
+        await updateDoc(productRef, {
+          stock: increment(-item.quantity),
+        })
+      }
+
+      return {
+        id: orderRef.id,
+        total_price: totalPrice,
+      }
     },
     onSuccess: (order) => {
       setOrderResult(order)
       clearCart()
-      // إعادة جلب المنتجات لتحديث المخزون
-      queryClient.invalidateQueries(["products"])
+      queryClient.invalidateQueries({ queryKey: ["products"] })
+      queryClient.invalidateQueries({ queryKey: ["admin-orders"] })
     },
   })
 

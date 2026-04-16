@@ -14,14 +14,14 @@ export default function Menu() {
 
   // State from URL params
   const [activeCategory, setActiveCategory] = useState(
-    searchParams.get("category") || "all"
+    searchParams.get("category") || "all",
   )
   const [searchQuery, setSearchQuery] = useState(
-    searchParams.get("search") || ""
+    searchParams.get("search") || "",
   )
   const [sortBy, setSortBy] = useState(searchParams.get("sort") || "name")
   const [inStockOnly, setInStockOnly] = useState(
-    searchParams.get("inStock") === "true"
+    searchParams.get("inStock") === "true",
   )
   const [showFilters, setShowFilters] = useState(false)
 
@@ -89,6 +89,7 @@ export default function Menu() {
 
   // Error state
   if (productsError) {
+    console.error("Error fetching products:", productsError)
     return (
       <div className="menu-page min-h-screen py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

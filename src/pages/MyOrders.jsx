@@ -75,6 +75,7 @@ export default function MyOrders() {
 
   // Error
   if (error) {
+    console.log(error)
     return (
       <div className="orders-page py-8">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">

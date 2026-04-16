@@ -1,23 +1,28 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { supabase } from "../lib/supabase"
+import {
+  collection,
+  getDocs,
+  updateDoc,
+  doc,
+  query,
+  orderBy,
+} from "firebase/firestore"
+import { db } from "../lib/firebase"
 
 const fetchUsers = async () => {
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("*")
-    .order("created_at", { ascending: false })
-
-  if (error) throw error
-  return data || []
+  const q = query(collection(db, "profiles"), orderBy("createdAt", "desc"))
+  const snapshot = await getDocs(q)
+  return snapshot.docs.map((d) => ({
+    id: d.id,
+    ...d.data(),
+    created_at:
+      d.data().createdAt?.toDate?.()?.toISOString() || new Date().toISOString(),
+  }))
 }
 
 const toggleRoleAPI = async ({ userId, newRole }) => {
-  const { error } = await supabase
-    .from("profiles")
-    .update({ role: newRole })
-    .eq("id", userId)
-
-  if (error) throw error
+  const userRef = doc(db, "profiles", userId)
+  await updateDoc(userRef, { role: newRole })
 }
 
 export const useUsersManagement = () => {
@@ -42,8 +47,8 @@ export const useUsersManagement = () => {
 
       queryClient.setQueryData(["admin-users"], (old) =>
         old?.map((user) =>
-          user.id === userId ? { ...user, role: newRole } : user
-        )
+          user.id === userId ? { ...user, role: newRole } : user,
+        ),
       )
 
       return { previousUsers }

@@ -13,14 +13,7 @@ export default function MenuCategory({ category, products }) {
       {/* Category Header */}
       <div className="category-divider mb-8">
         <div className="flex flex-col sm:flex-row items-center gap-4 px-6 py-4 bg-white rounded-2xl shadow-sm border-2 border-orange-100">
-          {/* <span className="text-4xl">{categoryInfo.icon}</span> */}
-          <span className="w-12 h-12 rounded-full overflow-hidden">
-            <img
-              className="w-full object-cover"
-              src={categoryInfo.imageUrl}
-              alt=""
-            />
-          </span>
+          <span className="text-4xl">{categoryInfo.icon}</span>
           <div>
             <h2 className="text-2xl font-bold text-gray-900">
               {categoryInfo.name}

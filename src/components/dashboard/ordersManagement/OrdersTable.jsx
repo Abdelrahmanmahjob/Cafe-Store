@@ -75,7 +75,14 @@ export default function OrdersTable({ orders, onViewOrder, onStatusChange }) {
                       <Package size={18} className="text-orange-600" />
                     </div>
                     <div>
-                      <p className="font-bold text-gray-900">#{order.id}</p>
+                      <p className="text-xs font-bold text-gray-900">
+                        #
+                        {order.name
+                          ? order.name.slice(0, 3).toUpperCase()
+                          : "ORD"}
+                        -{order.id.slice(0, 5).toUpperCase()}
+                      </p>
+                      <p className="text-sm text-gray-500"></p>
                       <p className="text-xs text-gray-500">
                         {order.delivery_option === "pickup"
                           ? "Pickup"

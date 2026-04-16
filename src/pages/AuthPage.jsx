@@ -73,7 +73,7 @@ export default function AuthPage() {
         if (!response?.error) {
           if (response.requiresEmailConfirmation) {
             setMessage(
-              "✨ Account created! Please check your email to verify your account before logging in."
+              "✨ Account created! Please check your email to verify your account before logging in.",
             )
             setEmail("")
             setPassword("")
@@ -81,12 +81,12 @@ export default function AuthPage() {
             setTimeout(() => {
               setIsSignUp(false)
               setMessage(
-                "📧 Email confirmation required. Please check your inbox."
+                "📧 Email confirmation required. Please check your inbox.",
               )
             }, 3000)
           } else {
             setMessage(
-              "✨ Account created successfully! Redirecting to login..."
+              "✨ Account created successfully! Redirecting to login...",
             )
             setEmail("")
             setPassword("")
@@ -121,39 +121,32 @@ export default function AuthPage() {
   }
 
   const handleAuthError = (error) => {
-    const errorMessage = error.message?.toLowerCase() || ""
+    const errorCode = error.code
+    console.log("Firebase Error Code:", errorCode)
 
-    // معالجة أخطاء شائعة
-    if (
-      errorMessage.includes("invalid login credentials") ||
-      errorMessage.includes("invalid email or password")
-    ) {
-      setError(
-        "❌ Invalid email or password. Please check your credentials and try again."
-      )
-    } else if (errorMessage.includes("email not confirmed")) {
-      setError(
-        "📧 Please verify your email before logging in. Check your inbox for the confirmation link."
-      )
-    } else if (errorMessage.includes("user already registered")) {
-      setError("⚠️ This email is already registered. Please log in instead.")
-      setTimeout(() => {
-        setIsSignUp(false)
-        setError("")
-      }, 2000)
-    } else if (errorMessage.includes("user not found")) {
-      setError("❌ No account found with this email. Please sign up first.")
-    } else if (errorMessage.includes("password")) {
-      setError("❌ Password must be at least 6 characters long.")
-    } else if (errorMessage.includes("rate limit")) {
-      setError("⏳ Too many attempts. Please wait a moment and try again.")
-    } else if (
-      errorMessage.includes("network") ||
-      errorMessage.includes("fetch")
-    ) {
-      setError("🌐 Network error. Please check your internet connection.")
-    } else {
-      setError(`❌ ${error.message || "An error occurred. Please try again."}`)
+    switch (errorCode) {
+      case "auth/invalid-credential":
+      case "auth/wrong-password":
+      case "auth/user-not-found":
+        setError("❌ Invalid email or password. Please check your credentials.")
+        break
+      case "auth/email-already-in-use":
+        setError("⚠️ This email is already registered. Please log in instead.")
+        setTimeout(() => setIsSignUp(false), 2000)
+        break
+      case "auth/weak-password":
+        setError("❌ Password is too weak. Must be at least 6 characters.")
+        break
+      case "auth/too-many-requests":
+        setError("⏳ Too many attempts. Please wait a moment.")
+        break
+      case "auth/network-request-failed":
+        setError("🌐 Network error. Check your connection.")
+        break
+      default:
+        setError(
+          `❌ ${error.message || "An error occurred. Please try again."}`,
+        )
     }
   }
 

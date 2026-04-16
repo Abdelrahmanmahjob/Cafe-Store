@@ -1,97 +1,90 @@
 import { useQuery } from "@tanstack/react-query"
-import { supabase } from "../lib/supabase"
+import {
+  collection,
+  getDocs,
+  query,
+  where,
+  orderBy,
+  doc,
+  getDoc,
+} from "firebase/firestore"
+import { db } from "../lib/firebase"
 import { useAuth } from "../context/AuthContext"
 
-// جلب طلبات المستخدم
+// Fetch user orders
 export const useUserOrders = (options = {}) => {
   const { user } = useAuth()
 
   return useQuery({
-    queryKey: ["orders", "user", user?.id, options],
+    queryKey: ["orders", "user", user?.uid, options],
     queryFn: async () => {
       if (!user) return []
 
-      let query = supabase
-        .from("orders")
-        .select(
-          `
-          *,
-          order_items (
-            id,
-            quantity,
-            unit_price,
-            products (
-              id,
-              name,
-              image_url,
-              category
-            )
-          )
-        `
-        )
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
+      let q = query(
+        collection(db, "orders"),
+        where("userId", "==", user.uid),
+        orderBy("createdAt", "desc"),
+      )
 
-      // فلترة حسب الحالة
       if (options.status && options.status !== "all") {
-        query = query.eq("status", options.status)
+        q = query(
+          collection(db, "orders"),
+          where("userId", "==", user.uid),
+          where("status", "==", options.status),
+          orderBy("createdAt", "desc"),
+        )
       }
 
-      // تحديد عدد النتائج
-      if (options.limit) {
-        query = query.limit(options.limit)
+      const snapshot = await getDocs(q)
+      const orders = []
+
+      for (const orderDoc of snapshot.docs) {
+        const orderData = { id: orderDoc.id, ...orderDoc.data() }
+
+        // Fetch order items
+        const itemsSnapshot = await getDocs(
+          collection(db, "orders", orderDoc.id, "items"),
+        )
+
+        const items = []
+        for (const itemDoc of itemsSnapshot.docs) {
+          const itemData = itemDoc.data()
+
+          // Fetch product info
+          let productData = null
+          if (itemData.productId) {
+            const productDoc = await getDoc(
+              doc(db, "products", itemData.productId),
+            )
+            if (productDoc.exists()) {
+              productData = { id: productDoc.id, ...productDoc.data() }
+            }
+          }
+
+          items.push({
+            id: itemDoc.id,
+            ...itemData,
+            products: productData,
+          })
+        }
+
+        orderData.order_items = items
+
+        // Convert Firestore timestamp
+        if (orderData.createdAt?.toDate) {
+          orderData.created_at = orderData.createdAt.toDate().toISOString()
+        }
+
+        orders.push(orderData)
       }
 
-      const { data, error } = await query
-
-      if (error) throw error
-      return data || []
+      return orders
     },
     enabled: !!user,
   })
 }
 
-// جلب طلب واحد مع التفاصيل
-export const useOrderDetails = (orderId) => {
-  const { user } = useAuth()
-
-  return useQuery({
-    queryKey: ["order", orderId],
-    queryFn: async () => {
-      if (!user || !orderId) return null
-
-      const { data, error } = await supabase
-        .from("orders")
-        .select(
-          `
-          *,
-          order_items (
-            id,
-            quantity,
-            unit_price,
-            products (
-              id,
-              name,
-              description,
-              image_url,
-              category,
-              price
-            )
-          )
-        `
-        )
-        .eq("id", orderId)
-        .eq("user_id", user.id)
-        .single()
-
-      if (error) throw error
-      return data
-    },
-    enabled: !!user && !!orderId,
-  })
-}
-
-// معلومات حالات الطلب
+// Order statuses
 export const ORDER_STATUSES = {
   pending: {
     id: "pending",

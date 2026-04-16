@@ -60,8 +60,10 @@ export default function OrderDetails({ order, onClose }) {
   // Calculate subtotal
   const subtotal =
     order.order_items?.reduce(
-      (sum, item) => sum + item.unit_price * item.quantity,
-      0
+      (sum, item) =>
+        sum +
+        (item.unitPrice || item.unit_price || item.price || 0) * item.quantity,
+      0,
     ) || 0
 
   return (
@@ -88,7 +90,10 @@ export default function OrderDetails({ order, onClose }) {
                 alt=""
               />
             </div>
-            <h2 className="text-2xl font-bold">Order #{order.id}</h2>
+            <h2 className="text-md font-bold text-white">
+              #{order.name ? order.name.slice(0, 3).toUpperCase() : "ORD"}-
+              {order.id.slice(0, 5).toUpperCase()}
+            </h2>{" "}
           </div>
 
           <div className="flex items-center flex-wrap gap-3 sm:gap-2 text-sm text-white/80">
@@ -161,10 +166,21 @@ export default function OrderDetails({ order, onClose }) {
 
                   <div className="text-center sm:text-right">
                     <p className="font-bold text-orange-600">
-                      ${(item.unit_price * item.quantity).toFixed(2)}
+                      $
+                      {(
+                        (item.unitPrice || item.unit_price || item.price || 0) *
+                        item.quantity
+                      ).toFixed(2)}{" "}
                     </p>
                     <p className="text-xs text-gray-400">
-                      ${item.unit_price.toFixed(2)} each
+                      $
+                      {(
+                        item.unitPrice ||
+                        item.unit_price ||
+                        item.price ||
+                        0
+                      ).toFixed(2)}{" "}
+                      each{" "}
                     </p>
                   </div>
                 </div>
@@ -261,14 +277,14 @@ export default function OrderDetails({ order, onClose }) {
                 {order.delivery_option === "pickup"
                   ? "Pickup"
                   : subtotal >= 25
-                  ? "Free"
-                  : "$3.99"}
+                    ? "Free"
+                    : "$3.99"}
               </span>
             </div>
             <div className="flex justify-between pt-3 border-t border-dashed border-orange-200">
               <span className="font-bold text-gray-900">Total</span>
               <span className="text-2xl font-bold text-orange-600">
-                ${order.total_price?.toFixed(2)}
+                ${(order.totalPrice || order.total_price || 0).toFixed(2)}{" "}
               </span>
             </div>
           </div>

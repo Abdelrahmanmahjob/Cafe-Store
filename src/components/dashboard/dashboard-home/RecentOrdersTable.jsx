@@ -59,7 +59,10 @@ export default function RecentOrdersTable({ orders, onViewAll }) {
               {orders.map((order) => (
                 <tr key={order.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 text-sm font-medium text-gray-900">
-                    #{order.id}
+                    {/* <h2 className="text-md font-bold text-white"> */}#
+                    {order.name ? order.name.slice(0, 3).toUpperCase() : "ORD"}-
+                    {order.id.slice(0, 5).toUpperCase()}
+                    {/* </h2> */}
                   </td>
                   <td className="px-6 py-4 text-sm text-gray-600">
                     {order.profiles?.email || "Unknown"}
@@ -70,7 +73,7 @@ export default function RecentOrdersTable({ orders, onViewAll }) {
                   <td className="px-6 py-4">
                     <span
                       className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusStyle(
-                        order.status
+                        order.status,
                       )}`}
                     >
                       {order.status}
